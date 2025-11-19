@@ -1,0 +1,1619 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>折让兑付订单处理全流程 (V38 - 沟通闭环)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f4f7f6;
+            color: #333;
+            line-height: 1.6;
+        }
+        .main-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1 {
+            text-align: center;
+            color: #222;
+            margin-bottom: 10px; 
+        }
+        .author-subtitle {
+            text-align: center;
+            font-size: 16px;
+            color: #555;
+            font-weight: 500;
+            margin-top: 0;
+            margin-bottom: 30px;
+        }
+        h2 {
+            margin-top: 0;
+            border-bottom: 1px solid #e0e0e0;
+            padding-bottom: 15px;
+            color: #1a5d9a;
+        }
+        h3 {
+            color: #333;
+            margin-top: 0;
+        }
+        p {
+            font-size: 16px;
+            color: #555;
+        }
+        .step-card {
+            background-color: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+            padding: 24px 30px;
+            margin-bottom: 30px;
+            overflow: hidden;
+        }
+        #setup-section {
+            border: 2px solid #28a745;
+            background-color: #f6fff9;
+        }
+        #setup-section h2 {
+            color: #237844;
+            border-bottom-color: #a6d8b8;
+        }
+        #daily-data-section {
+            border: 2px solid #007bff;
+            background-color: #f7fbff;
+        }
+        #daily-data-section h2 {
+            color: #0056b3;
+            border-bottom-color: #b8d6f3;
+        }
+        
+        /* V38: 第七步的样式 */
+        #communication-section {
+            border: 2px solid #dc3545;
+            background-color: #fff5f5;
+            display: none; /* 默认隐藏 */
+        }
+        #communication-section h2 {
+            color: #c0392b;
+            border-bottom-color: #e6b0aa;
+        }
+        .comm-box {
+            background-color: #fff;
+            padding: 15px;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            margin-bottom: 15px;
+        }
+        .comm-box label {
+            font-weight: bold;
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+        }
+        .copy-row {
+            display: flex;
+            gap: 10px;
+        }
+        
+        .upload-container {
+            border: 2px dashed #d0d0d0;
+            border-radius: 8px;
+            background-color: #fafafa;
+            padding: 20px;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        .upload-container p { margin: 5px 0; font-weight: bold; }
+        input[type="file"] {
+            font-size: 16px;
+            margin-top: 10px;
+            color: #555;
+        }
+        
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-top: 10px;
+        }
+        button:hover:not(:disabled) {
+            background-color: #0056b3;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,123,255,0.2);
+        }
+        button:disabled {
+            background-color: #e9ecef;
+            color: #6c757d;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+        .copy-button { background-color: #28a745; }
+        .copy-button:hover:not(:disabled) {
+            background-color: #218838;
+            box-shadow: 0 4px 8px rgba(40,167,69,0.2);
+        }
+        .export-button { 
+            background-color: #28a745; 
+            margin: 15px;
+        }
+        .export-button:hover:not(:disabled) { 
+            background-color: #218838; 
+            box-shadow: 0 4px 8px rgba(40,167,69,0.2);
+        }
+        .clear-button {
+            background-color: #dc3545;
+            margin-left: 15px;
+        }
+        .clear-button:hover:not(:disabled) {
+            background-color: #c82333;
+            box-shadow: 0 4px 8px rgba(220,53,69,0.2);
+        }
+        
+        .result-container {
+            margin-top: 25px;
+            background-color: #fff;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .result-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            background-color: #f8f9fa;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        .copy-status, .setup-status {
+            color: #28a745;
+            font-weight: bold;
+            display: none;
+            margin-right: 15px;
+        }
+        .setup-status { display: inline-block; }
+        
+        .table-wrapper {
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            margin-top: 20px;
+            overflow: auto;
+            max-height: 500px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+        th, td {
+            border: none;
+            border-bottom: 1px solid #e9ecef;
+            padding: 12px 15px;
+            text-align: left;
+            white-space: nowrap;
+        }
+        th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+            color: #333;
+            position: sticky;
+            top: 0;
+            border-bottom-width: 2px;
+            z-index: 10; 
+        }
+        
+        tfoot td {
+            position: sticky;
+            bottom: 0;
+            background-color: #fffbe6; 
+            font-weight: bold;
+            color: #d63031;
+            border-top: 2px solid #b2bec3;
+            z-index: 9; 
+            box-shadow: 0 -2px 5px rgba(0,0,0,0.05); 
+        }
+
+        tbody tr:nth-child(even) {
+            background-color: #fdfdfd;
+        }
+        tbody tr:hover {
+            background-color: #f1f8ff;
+        }
+        #table-body tr.active-row {
+            background-color: #fffbe6 !important;
+            font-weight: 600;
+        }
+        
+        textarea, input[type="text"] {
+            width: 100%;
+            font-size: 14px;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid #ced4da;
+            box-sizing: border-box;
+            font-family: Menlo, Monaco, Consolas, "Courier New", monospace;
+        }
+        textarea { resize: vertical; margin-top: 0; }
+        
+        .grid-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        .comparison-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1px; 
+            background-color: #e0e0e0; 
+            border-top: 1px solid #e0e0e0;
+        }
+        .comparison-column {
+            background-color: #fff;
+            padding: 15px;
+        }
+        .comparison-column h4 {
+            margin-top: 0;
+            margin-bottom: 10px;
+            font-size: 14px;
+            color: #555;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 5px;
+        }
+        
+        @media (max-width: 900px) {
+            .grid-container {
+                grid-template-columns: 1fr;
+            }
+            .comparison-grid {
+                grid-template-columns: 1fr; 
+            }
+        }
+        
+        .final-table th:nth-child(1) { 
+            background-color: #f0f0f0; 
+            position: sticky;
+            left: 0;
+            z-index: 11; 
+        } 
+        .final-table th:nth-child(2), .final-table th:nth-child(3), .final-table th:nth-child(4) { background-color: #e6f7ff; } 
+        .final-table th:nth-child(5), .final-table th:nth-child(6), .final-table th:nth-child(7) { background-color: #f6ffed; } 
+        .final-table th:nth-child(8), .final-table th:nth-child(9), .final-table th:nth-child(10) { background-color: #fffbe6; } 
+        .final-table th:nth-child(11) { background-color: #ffebe6; } 
+        
+        .mismatch { background-color: #fff1f0; color: #cf1322; }
+        .mismatch td:nth-child(8), .mismatch td:nth-child(9), .mismatch td:nth-child(10) {
+            font-weight: bold;
+        }
+        
+        .final-table td:nth-child(1) {
+            position: sticky;
+            left: 0;
+            z-index: 1;
+            background-color: #ffffff; 
+            font-weight: 600;
+            color: #333;
+        }
+        .final-table tfoot td:nth-child(1) {
+            position: sticky;
+            left: 0;
+            z-index: 10; 
+            background-color: #fffbe6;
+        }
+
+        .final-table tr:nth-child(even) td:nth-child(1) {
+            background-color: #fdfdfd; 
+        }
+        .final-table tr.mismatch td:nth-child(1) {
+            background-color: #fff1f0; 
+        }
+        .final-table tr:hover td:nth-child(1) {
+            background-color: #f1f8ff; 
+        }
+        
+        .clickable-copy {
+            cursor: pointer;
+            color: #0056b3;
+            text-decoration: underline;
+            text-decoration-style: dashed;
+        }
+        .clickable-copy:hover {
+            color: #007bff;
+        }
+        
+        .status-match { color: #28a745; font-weight: bold; }
+        .status-mismatch { color: #dc3545; font-weight: bold; }
+        
+        /* V38: 状态提示框样式 */
+        #step6-status-msg {
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            display: none;
+        }
+        
+    </style>
+</head>
+<body>
+
+    <div class="main-container">
+
+        <h1>折让兑付订单处理全流程</h1>
+        <p class="author-subtitle">作者：李思豪</p>
+
+        <div class="step-card" id="setup-section">
+            <h2>Onetime Setup (永久设置)</h2>
+            <p>请**上传一次**您的“税收分类”文件。**第四步** 需要此文件来进行VLOOKUP匹配。</p>
+            <div class="upload-container" style="padding: 10px; margin-bottom: 0;">
+                <input type="file" id="setup-mapping-input" accept=".xlsx, .xls, .csv">
+            </div>
+            <button id="setup-save-button" disabled>保存映射数据到浏览器</button>
+            <br>
+            <span id="setup-status" class="setup-status"></span>
+        </div>
+
+        <div class="step-card" id="daily-data-section">
+            <h2>第一步：每日数据准备 (确认单)</h2>
+            <p>请上传您今天需要处理的**所有**红字确认单文件（工具会自动合并它们）。数据将保存在当前浏览器会话中。</p>
+            <div class="upload-container">
+                <p>1. 上传“已确认”文件</p>
+                <input type="file" id="confirmed-slips-input" multiple accept=".xlsx, .xls, .csv">
+            </div>
+            <div class="upload-container">
+                <p>2. 上传“待我确认”文件</p>
+                <input type="file" id="pending-slips-input" multiple accept=".xlsx, .xls, .csv">
+            </div>
+            <button id="process-daily-data-button" disabled>处理并保存会话数据</button>
+            <button id="clear-daily-data-button" class="clear-button">清除会话数据</button>
+            <br>
+            <span id="daily-data-status" class="setup-status"></span>
+        </div>
+
+
+        <div class="step-card">
+            <h2>第二步：台账填写</h2>
+            <p>上传“其他折让”、“一级折让”或“二级折让”的Excel文件。**(表格行可点击)**</p>
+            <div class="upload-container">
+                <input type="file" id="file-input" multiple accept=".xlsx, .xls, .csv">
+            </div>
+            <button id="process-button" disabled>处理文件 (第二步)</button>
+            
+            <div id="result-container" class="result-container" style="display: none;">
+                <div class="result-header">
+                    <h3>处理结果（表头可见，但不会被复制）</h3>
+                    <div>
+                        <span id="copy-status" class="copy-status">已复制!</span>
+                        <button id="copy-button" class="copy-button">一键复制 (仅数据)</button>
+                    </div>
+                </div>
+                <div class="table-wrapper">
+                    <table id="result-table">
+                        <thead><tr>
+                            <th>省份 (A)</th> 
+                            <th>客户编码 (B)</th> 
+                            <th>客户名称 (C)</th> 
+                            <th>PO编号 (D)</th>
+                            <th>折价金额 (E)</th> 
+                            <th>报告金额 (F)</th> 
+                            <th>兑付 (G)</th> 
+                            <th>备注 (H)</th>
+                            <th>业务线 (I)</th> 
+                            <th>是否电汇 (J)</th> 
+                            <th>订单号 (K)</th> 
+                            <th>处理日期 (L)</th>
+                            <th>参照号 (M)</th> 
+                            <th>业务线（说明） (N)</th> 
+                            <th>报告号 (O)</th>
+                            <th>(P)</th>
+                            <th>红字通知单号 (Q)</th>
+                        </tr></thead>
+                        <tbody id="table-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="step-card">
+            <h2>第三步：红字通知单号处理</h2>
+            <p>（**点击第二步的表格行可自动填充**）或在此处手动粘贴单号。</p>
+            <textarea id="paste-area" rows="8" placeholder="请在这里粘贴您的单号..."></textarea>
+            <br>
+            <button id="process-paste-button">处理并转置 (第三步)</button>
+            
+            <div id="paste-result-container" class="result-container" style="display: none;">
+                <div class="result-header">
+                    <h3>处理结果</h3>
+                    <div>
+                        <span id="paste-count-status" style="margin-right: 15px; font-weight: bold; color: #333;"></span>
+                    </div>
+                </div>
+                
+                <div class="comparison-grid">
+                    <div class="comparison-column">
+                        <h4>系统提取结果 (自动转置)</h4>
+                        <textarea id="paste-output-area" readonly rows="10" style="width: 100%; border: 1px solid #ced4da; border-radius: 4px; resize: vertical;"></textarea>
+                    </div>
+                    <div class="comparison-column" style="background-color: #fdfdfd;">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                            <h4>人工粘贴核对 (可选)</h4>
+                            <span id="verify-status" style="font-size: 14px;"></span>
+                        </div>
+                        <textarea id="verify-input-area" rows="10" placeholder="在此粘贴您的单号列表（无需关心顺序），系统将自动核对..." style="width: 100%; border: 1px solid #ced4da; border-radius: 4px; resize: vertical;"></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="step-card">
+            <h2>第四步：红字模板数据准备</h2>
+            <p>请上传您的“红字模板文件”。(VLOOKUP映射表将自动从浏览器读取)</p>
+            <div class="upload-container">
+                <input type="file" id="template-file-input" accept=".xlsx, .xls, .csv">
+            </div>
+            <button id="process-template-button" disabled>处理红字模板 (第四步)</button>
+            <div id="template-result-container" class="result-container" style="display: none;">
+                <div class="result-header">
+                    <h3>处理结果（已VLOOKUP匹配）</h3>
+                </div>
+                <div class="table-wrapper">
+                    <table id="template-result-table">
+                        <thead>
+                            <tr>
+                                <th>名称 (VLOOKUP'd from B列)</th>
+                                <th>金额 (F列)</th>
+                                <th>税额 (H列)</th>
+                                <th>总价 (F+H)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="template-table-body"></tbody>
+                        <tfoot id="template-table-foot"></tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="step-card">
+            <h2>第五步：红字确认单数据准备</h2>
+            <p>此步骤**无需上传文件**。它将自动使用“第一步”保存的会话数据，并按“第三步”的通知单列表进行筛选。</p>
+            <button id="process-confirmation-button">处理确认单 (第五步)</button>
+            
+            <div id="confirmation-result-container" class="grid-container" style="display: none; margin-top: 25px;">
+                <div class="result-container">
+                    <div class="result-header">
+                        <h3><mark>未匹配到</mark>的红字通知单号</h3>
+                        <span id="missing-count-status" style="font-weight: bold; color: #cf1322;"></span>
+                    </div>
+                    <textarea id="missing-output-area" readonly rows="10" style="width: 100%; border: none; border-top: 1px solid #e0e0e0; border-radius: 0 0 8px 8px; resize: vertical; margin-top: 0;"></textarea>
+                </div>
+                
+                <div class="result-container">
+                    <div class="result-header">
+                        <h3><mark>已匹配</mark>的确认单数据（按总价降序显示）</h3>
+                    </div>
+                    <div class="table-wrapper">
+                        <table id="confirmation-result-table">
+                            <thead>
+                                <tr>
+                                    <th>项目名称 (Z列)</th>
+                                    <th>明细不含税金额 (AD列)</th>
+                                    <th>明细税额 (AE列)</th>
+                                    <th>明细含税金额 (AC列)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="confirmation-table-body"></tbody>
+                            <tfoot id="confirmation-table-foot"></tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="step-card">
+            <h2>第六步：最终核对（汇总对比）</h2>
+            <p>此工具将**自动汇总**“第四步”和“第五步”的结果（按名称），并进行对比，以解决“一对多”匹配问题。</p>
+            <button id="process-comparison-button">开始核对 (第六步)</button>
+            
+            <div id="step6-status-msg"></div>
+            
+            <div id="comparison-result-container" class="result-container" style="display: none; margin-top: 25px;">
+                <div class="result-header">
+                    <h3>核对结果（按名称汇总对比）</h3>
+                </div>
+                <div class="table-wrapper">
+                    <table id="comparison-result-table" class="final-table">
+                        <thead>
+                            <tr>
+                                <th rowspan="2">对比名称 (Key)</th>
+                                <th colspan="3">(A) 模板数据 (汇总)</th>
+                                <th colspan="3">(B) 确认单数据 (汇总)</th>
+                                <th colspan="3">差异核对</th>
+                                <th rowspan="2">相关确认单号 (B)</th>
+                            </tr>
+                            <tr>
+                                <th>金额 (F列)</th>
+                                <th>税额 (H列)</th>
+                                <th>总价 (F+H)</th>
+                                <th>明细不含税 (AD列)</th>
+                                <th>明细税额 (AE列)</th>
+                                <th>明细含税 (AC列)</th>
+                                <th>金额差异</th>
+                                <th>税额差异</th>
+                                <th>总价差异</th>
+                            </tr>
+                        </thead>
+                        <tbody id="comparison-table-body"></tbody>
+                    </table>
+                </div>
+                
+                <div id="export-container" style="display: none; text-align: center;">
+                     <button id="export-step3b-button" class="export-button">导出第五步(B)的已匹配数据 (Excel)</button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="step-card" id="communication-section">
+            <h2>第七步：经办人沟通 (核对不通过)</h2>
+            
+            <div class="comm-box">
+                <label>1. 通用修改话术：</label>
+                <div class="copy-row">
+                    <input type="text" id="comm-static-text" value="请按照润工作沟通进行修改，谢谢～" readonly>
+                    <button class="copy-button" onclick="copyInput('comm-static-text')" style="margin-top:0;">复制</button>
+                </div>
+            </div>
+            
+            <div class="comm-box">
+                <label>2. 针对此单的通知模板：</label>
+                <div class="copy-row">
+                    <textarea id="comm-dynamic-text" rows="3" readonly></textarea>
+                    <button class="copy-button" onclick="copyInput('comm-dynamic-text')" style="margin-top:0; height: fit-content;">复制</button>
+                </div>
+            </div>
+        </div>
+
+    </div> 
+    
+    <script>
+        // =============================================
+        //            全局变量
+        // =============================================
+        let step3_list = []; 
+        let step4_data = []; 
+        let step5_data = []; 
+        let step5_raw_matched_data = []; 
+        let vlookup_map = new Map(); 
+        const DAILY_DATA_KEY = 'dailyConfirmationData';
+        
+        let activeReportInfo = { customer: '', reportNo: '' }; 
+
+        // =============================================
+        //            辅助函数
+        // =============================================
+
+        // V38: 辅助复制函数
+        function copyInput(elementId) {
+            const el = document.getElementById(elementId);
+            if(el) {
+                el.select();
+                document.execCommand('copy');
+                // 简单的反馈动画
+                const originalBg = el.style.backgroundColor;
+                el.style.backgroundColor = "#d4edda";
+                setTimeout(() => { el.style.backgroundColor = originalBg; }, 300);
+            }
+        }
+
+        function normalizeName(name) {
+            if (typeof name !== 'string') return '';
+            let preProcessed = name.replace(/克/g, 'g');
+            let cleanedName = preProcessed.replace(/:\d+(\.\d+)?[a-zA-Z]+/g, '');
+            return cleanedName.replace(/[*\s.\[\]():]/g, '').toLowerCase();
+        }
+
+        function setupFileInputListener(inputId, buttonId) {
+            const input = document.getElementById(inputId);
+            const button = document.getElementById(buttonId);
+            if(input && button) {
+                input.addEventListener('change', () => {
+                    if (inputId === 'confirmed-slips-input' || inputId === 'pending-slips-input') {
+                         document.getElementById('process-daily-data-button').disabled = (
+                            document.getElementById('confirmed-slips-input').files.length === 0 &&
+                            document.getElementById('pending-slips-input').files.length === 0
+                         );
+                    } else {
+                         button.disabled = input.files.length === 0;
+                    }
+                });
+            }
+        }
+
+        function showCopyStatus(statusId) {
+            const status = document.getElementById(statusId);
+            if(status) {
+                status.style.display = 'inline';
+                setTimeout(() => { status.style.display = 'none'; }, 2000);
+            }
+        }
+
+        function readExcelFile(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const data = e.target.result;
+                        const workbook = XLSX.read(data, { type: 'binary' });
+                        resolve(workbook);
+                    } catch (err) { reject(err); }
+                };
+                reader.onerror = (err) => reject(err);
+                reader.readAsBinaryString(file);
+            });
+        }
+        
+        function findSheet(workbook, sheetName) {
+            const targetName = sheetName.trim().toLowerCase();
+            for (const sName of workbook.SheetNames) {
+                if (sName.trim().toLowerCase() === targetName) {
+                    return workbook.Sheets[sName]; 
+                }
+            }
+            return null; 
+        }
+
+        function copyTextToClipboard(text) {
+            const textArea = document.createElement('textarea');
+            textArea.value = text;
+            textArea.style.position = 'fixed';
+            textArea.style.top = 0;
+            textArea.style.left = 0;
+            textArea.style.width = '2em';
+            textArea.style.height = '2em';
+            textArea.style.padding = 0;
+            textArea.style.border = 'none';
+            textArea.style.outline = 'none';
+            textArea.style.boxShadow = 'none';
+            textArea.style.background = 'transparent';
+
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+            let successful = false;
+            try {
+                successful = document.execCommand('copy');
+            } catch (err) {
+                successful = false;
+            }
+            document.body.removeChild(textArea);
+            return successful;
+        }
+        
+        // =============================================
+        //            Onetime Setup
+        // =============================================
+        (function() {
+            const setupMappingInput = document.getElementById('setup-mapping-input');
+            const setupSaveButton = document.getElementById('setup-save-button');
+            const setupStatus = document.getElementById('setup-status');
+            
+            setupFileInputListener('setup-mapping-input', 'setup-save-button');
+
+            document.addEventListener('DOMContentLoaded', () => {
+                const savedMapData = localStorage.getItem('vlookupMapData');
+                if (savedMapData) {
+                    try {
+                        vlookup_map = new Map(JSON.parse(savedMapData)); 
+                        setupStatus.textContent = `状态：已在浏览器中找到 ${vlookup_map.size} 条映射规则。您可以随时上传新文件覆盖。`;
+                        setupStatus.style.color = '#28a745';
+                    } catch (e) {
+                        setupStatus.textContent = '状态：在浏览器中发现已存数据，但解析失败。请重新上传。';
+                        setupStatus.style.color = '#dc3545';
+                    }
+                } else {
+                    setupStatus.textContent = '状态：未在浏览器中找到映射数据，请上传。';
+                    setupStatus.style.color = '#ffc107';
+                }
+            });
+
+            setupSaveButton.addEventListener('click', async () => {
+                if (setupMappingInput.files.length === 0) return;
+                const mappingFile = setupMappingInput.files[0];
+                try {
+                    const mappingWorkbook = await readExcelFile(mappingFile);
+                    
+                    const sheet = findSheet(mappingWorkbook, 'Sheet1') || mappingWorkbook.Sheets[mappingWorkbook.SheetNames[0]];
+                    if (!sheet) throw new Error('Excel文件为空。');
+                    
+                    const mappingJson = XLSX.utils.sheet_to_json(sheet);
+                    
+                    vlookup_map.clear(); 
+                    let count = 0;
+                    mappingJson.forEach(row => {
+                        const key = row['DESCRIPTION'];    // C列: 查找的键
+                        const value = row['第9列'];       // K列: 返回的值
+                        
+                        if (key && value) { 
+                            vlookup_map.set(key, value);
+                            count++;
+                        }
+                    });
+                    
+                    if (count === 0) {
+                         throw new Error(`在工作表中找到了 0 条规则。请检查文件内容和表头（是否为 "DESCRIPTION" 和 "第9列"）。`);
+                    }
+
+                    const mapString = JSON.stringify(Array.from(vlookup_map.entries()));
+                    localStorage.setItem('vlookupMapData', mapString);
+                    
+                    setupStatus.textContent = `成功！已保存 ${count} 条映射规则到您的浏览器。`;
+                    setupStatus.style.color = '#28a745';
+                    setupMappingInput.value = ''; 
+                    setupSaveButton.disabled = true;
+
+                } catch (err) {
+                    alert(`保存映射文件时出错: ${err.message}`);
+                    setupStatus.textContent = '保存失败，请检查文件格式和内容。';
+                    setupStatus.style.color = '#dc3545';
+                }
+            });
+        })();
+        
+        // =============================================
+        //        V31：第一步 (每日数据准备)
+        // =============================================
+        (function() {
+            const confirmedSlipsInput = document.getElementById('confirmed-slips-input');
+            const pendingSlipsInput = document.getElementById('pending-slips-input');
+            const processButton = document.getElementById('process-daily-data-button');
+            const clearButton = document.getElementById('clear-daily-data-button');
+            const statusSpan = document.getElementById('daily-data-status');
+
+            function checkFiles() {
+                processButton.disabled = (confirmedSlipsInput.files.length === 0 && pendingSlipsInput.files.length === 0);
+            }
+            
+            confirmedSlipsInput.addEventListener('change', checkFiles);
+            pendingSlipsInput.addEventListener('change', checkFiles);
+            
+            document.addEventListener('DOMContentLoaded', () => {
+                const savedData = sessionStorage.getItem(DAILY_DATA_KEY);
+                if (savedData) {
+                    try {
+                        const count = JSON.parse(savedData).length;
+                        statusSpan.textContent = `状态：已在当前会话中找到 ${count} 条确认单数据。`;
+                        statusSpan.style.color = '#28a745';
+                    } catch(e) {
+                         statusSpan.textContent = '状态：找到已存数据，但解析失败。';
+                         statusSpan.style.color = '#dc3545';
+                    }
+                } else {
+                    statusSpan.textContent = '状态：未在当前会话中找到数据。';
+                    statusSpan.style.color = '#ffc107';
+                }
+            });
+            
+            clearButton.addEventListener('click', () => {
+                sessionStorage.removeItem(DAILY_DATA_KEY);
+                statusSpan.textContent = '状态：已清除会话数据。';
+                statusSpan.style.color = '#007bff';
+                confirmedSlipsInput.value = '';
+                pendingSlipsInput.value = '';
+                checkFiles();
+            });
+
+            processButton.addEventListener('click', async () => {
+                const files = [...confirmedSlipsInput.files, ...pendingSlipsInput.files];
+                if (files.length === 0) return;
+                
+                let combinedRawData = [];
+                statusSpan.textContent = '正在处理...';
+                
+                try {
+                    for (const file of files) {
+                        const workbook = await readExcelFile(file);
+                        const sheet = findSheet(workbook, '红字信息主和明细信息') || workbook.Sheets[workbook.SheetNames[0]];
+                        if (!sheet) {
+                             alert(`跳过文件 ${file.name}：未找到“红字信息主和明细信息”工作表。`);
+                             continue;
+                        }
+                        
+                        const jsonData = XLSX.utils.sheet_to_json(sheet);
+                        
+                        jsonData.forEach(row => {
+                            // 提取所有需要的列
+                            combinedRawData.push({
+                                A_col: row['购方名称'] || '',
+                                H_col: String(row['红字确认单编号'] || ''),
+                                Z_col: row['项目名称'] || '',
+                                AD_col: parseFloat(row['明细不含税金额']) || 0,
+                                AE_col: parseFloat(row['明细税额']) || 0,
+                                AC_col: parseFloat(row['明细含税金额']) || 0
+                            });
+                        });
+                    }
+                    
+                    sessionStorage.setItem(DAILY_DATA_KEY, JSON.stringify(combinedRawData));
+                    statusSpan.textContent = `成功！已保存 ${combinedRawData.length} 条确认单数据到当前会话。`;
+                    statusSpan.style.color = '#28a745';
+                    confirmedSlipsInput.value = '';
+                    pendingSlipsInput.value = '';
+                    checkFiles();
+
+                } catch (err) {
+                    alert(`处理每日数据时出错: ${err.message}`);
+                    statusSpan.textContent = '处理失败，请检查文件。';
+                    statusSpan.style.color = '#dc3545';
+                }
+            });
+        })();
+
+
+        // =============================================
+        //            第二步：台账填写 (V31 修正)
+        // =============================================
+        (function() {
+            const fileInput = document.getElementById('file-input');
+            const processButton = document.getElementById('process-button');
+            const resultContainer = document.getElementById('result-container');
+            const tableBody = document.getElementById('table-body');
+            const copyButton = document.getElementById('copy-button');
+            const copyStatus = document.getElementById('copy-status');
+            
+            let tsvData = ""; // 用于复制的TSV字符串
+            
+            setupFileInputListener('file-input', 'process-button');
+            
+            copyButton.addEventListener('click', () => {
+                if (tsvData) {
+                    if (copyTextToClipboard(tsvData)) {
+                        showCopyStatus('copy-status');
+                    } else {
+                        alert('复制失败，请手动从表格复制。');
+                    }
+                } else {
+                    alert('没有可复制的数据。');
+                }
+            });
+
+            processButton.addEventListener('click', async () => {
+                let processedData = [];
+                tableBody.innerHTML = '';
+                resultContainer.style.display = 'block';
+                const files = fileInput.files;
+                
+                for (const file of files) {
+                    try {
+                        const workbook = await readExcelFile(file);
+                        const sheet = findSheet(workbook, '其他折让兑付界面') || 
+                                      findSheet(workbook, '一级折让兑付界面') || 
+                                      findSheet(workbook, '二级折让兑付界面') || 
+                                      workbook.Sheets[workbook.SheetNames[0]]; 
+                        
+                        if (!sheet) throw new Error(`文件 ${file.name} 中未找到可识别的工作表。`);
+
+                        const jsonData = XLSX.utils.sheet_to_json(sheet);
+                        processedData.push(...processSheetWithSplits(jsonData));
+                    } catch (err) {
+                        alert(`处理文件 ${file.name} 时出错: ${err.message}`);
+                    }
+                }
+                generateStep1TableAndTSV(processedData);
+            });
+            
+            // V31: 核心拆分逻辑 (同 V30)
+            function processSheetWithSplits(jsonData) {
+                const processedRows = [];
+                const today = new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0];
+
+                for (let i = 0; i < jsonData.length; i++) {
+                    const row = jsonData[i];
+                    const reportNo = row['折让兑付申请单号'];
+
+                    if (reportNo) {
+                        const totalAmount = row['本次兑付总额'] || row['本次兑付金额'] || 0;
+                        
+                        // 1. 收集所有关联的红字通知单号
+                        const invoiceNumbers = [];
+                        if (row['附件管理.红字通知单单号']) {
+                            invoiceNumbers.push(String(row['附件管理.红字通知单单号']));
+                        }
+
+                        // 2. 向下查找“子行”
+                        let j = i + 1;
+                        while (j < jsonData.length && !jsonData[j]['折让兑付申请单号']) {
+                            if (jsonData[j]['附件管理.红字通知单单号']) {
+                                invoiceNumbers.push(String(jsonData[j]['附件管理.红字通知单单号']));
+                            }
+                            j++;
+                        }
+
+                        // 3. 收集所有其他通用数据
+                        const commonData = {
+                            colA: row['省份'] || '', 
+                            colB: row['一级客户编码'] || '',
+                            colC: row['一级客户名称'] || '',
+                            colD: '', // PO
+                            colF: totalAmount, // 报告金额 (总是总额)
+                            colG: row['兑付方式'] || '',
+                            colH: (row['让利年度'] || '') + (row['适用场景'] || ''),
+                            colI: row['业务线名称'] || '',
+                            colJ: (row['兑付方式'] === '银行付款') ? '是' : (row['兑付方式'] === '抵货款' ? '否' : ''),
+                            colK: '', // 订单号
+                            colL: today,
+                            colM: '', // 参照号
+                            colN: row['折让证明生成方式'] || row['附件生成方式'] || '',
+                            colO: reportNo,
+                            colP: '' // V31: 空白P列
+                        };
+
+                        // 4. 应用拆分逻辑
+                        if (totalAmount > 1000000) {
+                            // 拆分
+                            let remainingAmount = totalAmount;
+                            let invoiceIndex = 0;
+
+                            while (remainingAmount > 0.001) { 
+                                let splitAmount = Math.min(remainingAmount, 1000000);
+                                if (remainingAmount > 1000000 && remainingAmount - 1000000 < 0.001) {
+                                    splitAmount = remainingAmount;
+                                } else if (remainingAmount < 1000000) {
+                                    splitAmount = remainingAmount;
+                                }
+
+                                const assignedInvoice = invoiceNumbers[invoiceIndex] || '';
+                                
+                                processedRows.push({
+                                    ...commonData,
+                                    colE: splitAmount, // 拆分的折价金额
+                                    colQ: assignedInvoice
+                                });
+                                
+                                remainingAmount -= splitAmount;
+                                invoiceIndex++;
+                            }
+                        } else {
+                            // V31: 不拆分金额，但可能拆分行
+                            if (invoiceNumbers.length > 0) {
+                                // 为每个单号创建一行
+                                for(let k = 0; k < invoiceNumbers.length; k++) {
+                                    processedRows.push({
+                                        ...commonData,
+                                        // V31: 只有第一行显示金额，其他行显示0
+                                        colE: (k === 0) ? totalAmount : 0, 
+                                        colQ: invoiceNumbers[k]
+                                    });
+                                }
+                            } else {
+                                // 没有单号，只有一行
+                                processedRows.push({
+                                    ...commonData,
+                                    colE: totalAmount,
+                                    colQ: ''
+                                });
+                            }
+                        }
+                        
+                        i = j - 1;
+                    }
+                }
+                return processedRows;
+            }
+            
+            function generateStep1TableAndTSV(processedData) {
+                let tableHTML = '';
+                const tsvRows = []; 
+                processedData.forEach(row => {
+                    tableHTML += `
+                        <tr data-invoices="${row.colQ}" data-customer="${row.colC}" data-report-no="${row.colO}">
+                            <td>${row.colA}</td> 
+                            <td>${row.colB}</td> 
+                            <td>${row.colC}</td> 
+                            <td>${row.colD}</td>
+                            <td>${row.colE.toFixed(2)}</td> 
+                            <td>${row.colF.toFixed(2)}</td> 
+                            <td>${row.colG}</td> 
+                            <td>${row.colH}</td>
+                            <td>${row.colI}</td> 
+                            <td>${row.colJ}</td> 
+                            <td>${row.colK}</td> 
+                            <td>${row.colL}</td>
+                            <td>${row.colM}</td> 
+                            <td>${row.colN}</td> 
+                            <td>${row.colO}</td>
+                            <td>${row.colP}</td> 
+                            <td>${row.colQ}</td>
+                        </tr>
+                    `;
+                    tsvRows.push([
+                        row.colA, row.colB, row.colC, row.colD, row.colE.toFixed(2), row.colF.toFixed(2), row.colG, row.colH,
+                        row.colI, row.colJ, row.colK, row.colL, row.colM, row.colN, row.colO,
+                        row.colP, row.colQ
+                    ].join('\t'));
+                });
+                tableBody.innerHTML = tableHTML;
+                tsvData = tsvRows.join('\n'); 
+            }
+        })();
+
+
+        // =============================================
+        //            第三步：红字通知单号处理
+        // =============================================
+        (function() {
+            const pasteArea = document.getElementById('paste-area');
+            const processPasteButton = document.getElementById('process-paste-button');
+            const pasteResultContainer = document.getElementById('paste-result-container');
+            const pasteCountStatus = document.getElementById('paste-count-status');
+            const pasteOutputArea = document.getElementById('paste-output-area');
+            
+            const verifyInputArea = document.getElementById('verify-input-area');
+            const verifyStatus = document.getElementById('verify-status');
+            
+            const step2TableBody = document.getElementById('table-body');
+            step2TableBody.addEventListener('click', (e) => {
+                const tr = e.target.closest('tr');
+                if (!tr) return;
+                
+                step2TableBody.querySelectorAll('tr.active-row').forEach(row => {
+                    row.classList.remove('active-row');
+                });
+                tr.classList.add('active-row');
+                
+                const invoices = tr.dataset.invoices || '';
+                pasteArea.value = invoices;
+                
+                // V32: 捕获当前点击行的客户和报告号
+                activeReportInfo.customer = tr.dataset.customer || '';
+                activeReportInfo.reportNo = tr.dataset.reportNo || '';
+                
+                verifyInputArea.value = '';
+                verifyStatus.textContent = '';
+                
+                processPasteButton.click();
+                
+                pasteArea.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            });
+
+            processPasteButton.addEventListener('click', () => {
+                const inputText = pasteArea.value;
+                const allNumbers = inputText.match(/\d{10,}/g) || [];
+                
+                step3_list = allNumbers.map(String); 
+                
+                pasteOutputArea.value = allNumbers.join('\n');
+                pasteCountStatus.textContent = `共 ${allNumbers.length} 个单号`;
+                pasteResultContainer.style.display = 'block';
+                
+                verifyStep3Input();
+            });
+            
+            verifyInputArea.addEventListener('input', verifyStep3Input);
+            
+            function verifyStep3Input() {
+                const verifyText = verifyInputArea.value;
+                
+                if (!verifyText.trim()) {
+                    verifyStatus.textContent = '';
+                    return;
+                }
+                
+                const userNumbers = verifyText.match(/\d{10,}/g) || [];
+                
+                if (step3_list.length === 0) {
+                    verifyStatus.textContent = '等待左侧处理...';
+                    verifyStatus.className = '';
+                    return;
+                }
+                
+                const sysSet = new Set(step3_list);
+                const userSet = new Set(userNumbers);
+                
+                let mismatchFound = false;
+                
+                if (sysSet.size !== userSet.size) {
+                    mismatchFound = true;
+                } else {
+                    for (let num of sysSet) {
+                        if (!userSet.has(num)) {
+                            mismatchFound = true;
+                            break;
+                        }
+                    }
+                }
+                
+                if (mismatchFound) {
+                    verifyStatus.textContent = `❌ 存在差异 (左:${step3_list.length} vs 右:${userNumbers.length})`;
+                    verifyStatus.className = 'status-mismatch';
+                } else {
+                    verifyStatus.textContent = '✅ 核对无误';
+                    verifyStatus.className = 'status-match';
+                }
+            }
+        })();
+
+
+        // =============================================
+        //        第四步 (A)：处理红字模板文件
+        // =============================================
+        (function() {
+            const templateFileInput = document.getElementById('template-file-input');
+            const processTemplateButton = document.getElementById('process-template-button');
+            const templateResultContainer = document.getElementById('template-result-container');
+            const templateTableBody = document.getElementById('template-table-body');
+            
+            setupFileInputListener('template-file-input', 'process-template-button');
+
+            processTemplateButton.addEventListener('click', async () => {
+                if (templateFileInput.files.length === 0) return;
+                templateTableBody.innerHTML = '';
+                templateResultContainer.style.display = 'block';
+                const templateFile = templateFileInput.files[0];
+                try {
+                    if (vlookup_map.size === 0) {
+                        throw new Error('未找到映射数据。请先运行 “Onetime Setup”。');
+                    }
+                    
+                    const templateWorkbook = await readExcelFile(templateFile);
+                    
+                    const sheet = findSheet(templateWorkbook, '总表') || templateWorkbook.Sheets[templateWorkbook.SheetNames[0]];
+                    if (!sheet) throw new Error('Excel文件为空或未找到“总表”。');
+                    
+                    const templateJson = XLSX.utils.sheet_to_json(sheet);
+                    
+                    const processedData = processStep3TemplateData(templateJson, vlookup_map);
+                    
+                    if (processedData.length === 0) {
+                         alert(`处理完成，但未找到总价不为0的数据。\n\n请检查“红字模板”文件的表头是否正确：\n1. “货物或应税劳务、服务名称”\n2. “金额”\n3. “税额”`);
+                         templateResultContainer.style.display = 'none'; 
+                         return;
+                    }
+                    
+                    step4_data = processedData; 
+                    
+                    generateStep3TemplateTable(step4_data);
+
+                } catch (err) {
+                    alert(`处理第四步(A)时出错: ${err.message}`);
+                }
+            });
+
+            function processStep3TemplateData(jsonData, lookupMap) {
+                const processed = jsonData.map(row => {
+                    const itemName = row['货物或应税劳务、服务名称'] || ''; // B列
+                    const amount = parseFloat(row['金额']) || 0;          // F列
+                    const tax = parseFloat(row['税额']) || 0;            // H列
+                    const total = amount + tax;
+                    
+                    const matchedName = lookupMap.get(itemName) || `未匹配(${itemName})`;
+                    
+                    return {
+                        name_A: matchedName, 
+                        amount_A: amount,
+                        tax_A: tax,
+                        total_A: total
+                    };
+                });
+                return processed.filter(row => row.total_A !== 0);
+            }
+
+            function generateStep3TemplateTable(data) {
+                let tableHTML = '';
+                let totalA = 0, totalTax = 0, totalAll = 0;
+                
+                data.forEach(row => {
+                    tableHTML += `
+                        <tr>
+                            <td>${row.name_A}</td>
+                            <td>${row.amount_A.toFixed(2)}</td>
+                            <td>${row.tax_A.toFixed(2)}</td>
+                            <td>${row.total_A.toFixed(2)}</td>
+                        </tr>
+                    `;
+                    totalA += row.amount_A;
+                    totalTax += row.tax_A;
+                    totalAll += row.total_A;
+                });
+                templateTableBody.innerHTML = tableHTML;
+                
+                const tfootHTML = `<tr>
+                    <td>合计</td>
+                    <td>${totalA.toFixed(2)}</td>
+                    <td>${totalTax.toFixed(2)}</td>
+                    <td>${totalAll.toFixed(2)}</td>
+                </tr>`;
+                document.getElementById('template-table-foot').innerHTML = tfootHTML;
+            }
+        })();
+        
+        
+        // =============================================
+        //         第五步 (B)：红字确认单处理 (V31 修正)
+        // =============================================
+        (function() {
+            const processConfirmationButton = document.getElementById('process-confirmation-button');
+            const confirmationResultContainer = document.getElementById('confirmation-result-container');
+            const missingOutputArea = document.getElementById('missing-output-area');
+            const missingCountStatus = document.getElementById('missing-count-status');
+            const confirmationTableBody = document.getElementById('confirmation-table-body');
+            
+            processConfirmationButton.addEventListener('click', async () => {
+                
+                try {
+                    const savedData = sessionStorage.getItem(DAILY_DATA_KEY);
+                    if (!savedData) {
+                        throw new Error('未找到“第一步”保存的会话数据。请先运行第一步。');
+                    }
+                    const allConfirmationData = JSON.parse(savedData);
+
+                    if (step3_list.length === 0) { 
+                        throw new Error('未找到“第三步”的红字通知单号。请先运行第三步。');
+                    }
+                    
+                    confirmationTableBody.innerHTML = '';
+                    confirmationResultContainer.style.display = 'grid';
+                    
+                    const step3_set = new Set(step3_list); 
+                    const found_numbers_set = new Set();
+                    const combined_data = [];
+                    
+                    allConfirmationData.forEach(row => {
+                        const invoiceNumber = String(row.H_col || ''); // H列
+                        
+                        if (step3_set.has(invoiceNumber)) {
+                            found_numbers_set.add(invoiceNumber);
+                            
+                            combined_data.push(row);
+                        }
+                    });
+                    
+                    step5_raw_matched_data = combined_data;
+                    
+                    const missing_numbers = step3_list.filter(num => !found_numbers_set.has(num));
+                    
+                    missingOutputArea.value = missing_numbers.join('\n');
+                    missingCountStatus.textContent = `共 ${missing_numbers.length} 个未找到`;
+                    
+                    step5_data = combined_data.map(r => ({
+                        name_B: r.Z_col, 
+                        amount_B: r.AD_col,
+                        tax_B: r.AE_col,
+                        total_B: r.AC_col,
+                        H_col: r.H_col 
+                    }));
+                    
+                    const sorted_display_data = [...step5_data].sort((a, b) => b.total_B - a.total_B);
+                    
+                    generateStep3ConfirmationTable(sorted_display_data);
+
+                } catch (err) {
+                    alert(`处理第五步(B)时出错: ${err.message}`);
+                }
+            });
+            
+            function generateStep3ConfirmationTable(sortedData) {
+                let tableHTML = '';
+                let totalAmount = 0, totalTax = 0, totalAll = 0;
+
+                sortedData.forEach(row => {
+                    tableHTML += `
+                        <tr>
+                            <td>${row.name_B}</td>
+                            <td>${row.amount_B.toFixed(2)}</td>
+                            <td>${row.tax_B.toFixed(2)}</td>
+                            <td>${row.total_B.toFixed(2)}</td>
+                        </tr>
+                    `;
+                    totalAmount += row.amount_B;
+                    totalTax += row.tax_B;
+                    totalAll += row.total_B;
+                });
+                confirmationTableBody.innerHTML = tableHTML;
+                
+                const tfootHTML = `<tr>
+                    <td>合计</td>
+                    <td>${totalAmount.toFixed(2)}</td>
+                    <td>${totalTax.toFixed(2)}</td>
+                    <td>${totalAll.toFixed(2)}</td>
+                </tr>`;
+                document.getElementById('confirmation-table-foot').innerHTML = tfootHTML;
+            }
+        })();
+        
+        
+        // =============================================
+        //         第六步：最终核对 (V38 修正)
+        // =============================================
+        (function() {
+            const processComparisonButton = document.getElementById('process-comparison-button');
+            const comparisonResultContainer = document.getElementById('comparison-result-container');
+            const comparisonTableBody = document.getElementById('comparison-table-body');
+            const exportContainer = document.getElementById('export-container'); 
+            const exportButton = document.getElementById('export-step3b-button'); 
+            
+            // V38: 获取状态和沟通区域元素
+            const statusMsgDiv = document.getElementById('step6-status-msg');
+            const communicationSection = document.getElementById('communication-section');
+            const commDynamicText = document.getElementById('comm-dynamic-text');
+            
+            processComparisonButton.addEventListener('click', handleStep4Comparison);
+            exportButton.addEventListener('click', handleStep3BExport); 
+            
+            comparisonTableBody.addEventListener('click', (e) => {
+                if (e.target.classList.contains('clickable-copy')) {
+                    const text = e.target.innerText;
+                    if (copyTextToClipboard(text)) {
+                        alert(`已复制: ${text}`);
+                    } else {
+                        alert('复制失败');
+                    }
+                }
+            });
+            
+            function handleStep4Comparison() {
+                try {
+                    if (step4_data.length === 0) {
+                        throw new Error('未找到“第四步(A)”的数据。请先运行。');
+                    }
+                    if (step5_data.length === 0) {
+                         alert('“第五步(B)”中未匹配到任何数据，对比表将只显示“第四步(A)”的数据。');
+                    }
+                    
+                    comparisonTableBody.innerHTML = '';
+                    comparisonResultContainer.style.display = 'block';
+                    statusMsgDiv.style.display = 'block';
+
+                    const agg_data_A = new Map();
+                    step4_data.forEach(row => {
+                        const key = normalizeName(row.name_A); 
+                        const entry = agg_data_A.get(key) || { amount_A: 0, tax_A: 0, total_A: 0 };
+                        entry.amount_A += row.amount_A;
+                        entry.tax_A += row.tax_A;
+                        entry.total_A += row.total_A;
+                        agg_data_A.set(key, entry);
+                    });
+
+                    const agg_data_B = new Map();
+                    step5_data.forEach(row => {
+                        const key = normalizeName(row.name_B); 
+                        const entry = agg_data_B.get(key) || { amount_B: 0, tax_B: 0, total_B: 0, invoices: new Set() };
+                        entry.amount_B += row.amount_B;
+                        entry.tax_B += row.tax_B;
+                        entry.total_B += row.total_B;
+                        if(row.H_col) entry.invoices.add(row.H_col);
+                        agg_data_B.set(key, entry);
+                    });
+
+                    const all_keys = new Set([...agg_data_A.keys(), ...agg_data_B.keys()]);
+                    
+                    let tableHTML = '';
+                    let hasMismatch = false; // V38: 差异标志位
+                    
+                    const emptyRowA = { amount_A: 0, tax_A: 0, total_A: 0 };
+                    const emptyRowB = { amount_B: 0, tax_B: 0, total_B: 0, invoices: new Set() }; 
+
+                    all_keys.forEach(key => {
+                        const row_A = agg_data_A.get(key) || emptyRowA;
+                        const row_B = agg_data_B.get(key) || emptyRowB;
+
+                        const diff_amount = row_A.amount_A - row_B.amount_B;
+                        const diff_tax = row_A.tax_A - row_B.tax_B;
+                        const diff_total = row_A.total_A - row_B.total_B;
+                        
+                        const is_match = 
+                                         Math.abs(diff_amount) < 0.01 && 
+                                         Math.abs(diff_tax) < 0.01 &&
+                                         Math.abs(diff_total) < 0.01;
+                                         
+                        if (!is_match) hasMismatch = true; // V38: 标记发现差异
+                        
+                        const invoiceList = Array.from(row_B.invoices).join(', ');
+                        const invoiceCellContent = is_match ? '' : invoiceList;
+
+                        tableHTML += `
+                            <tr class="${is_match ? '' : 'mismatch'}">
+                                <td>${key}</td>
+                                
+                                <td>${row_A.amount_A.toFixed(2)}</td>
+                                <td>${row_A.tax_A.toFixed(2)}</td>
+                                <td>${row_A.total_A.toFixed(2)}</td>
+                                
+                                <td>${row_B.amount_B.toFixed(2)}</td>
+                                <td>${row_B.tax_B.toFixed(2)}</td>
+                                <td>${row_B.total_B.toFixed(2)}</td>
+                                
+                                <td>${diff_amount.toFixed(2)}</td>
+                                <td>${diff_tax.toFixed(2)}</td>
+                                <td>${diff_total.toFixed(2)}</td>
+                                
+                                <td class="${invoiceCellContent ? 'clickable-copy' : ''}" title="${invoiceCellContent ? '点击复制' : ''}">
+                                    ${invoiceCellContent}
+                                </td>
+                            </tr>
+                        `;
+                    });
+                    
+                    comparisonTableBody.innerHTML = tableHTML;
+                    exportContainer.style.display = 'block'; 
+                    
+                    // V38: 状态逻辑处理
+                    if (hasMismatch) {
+                        // 状态显示：红色警告
+                        statusMsgDiv.innerHTML = '❌ 核对不通过，存在差异（请使用下方第七步沟通）';
+                        statusMsgDiv.style.backgroundColor = '#fff1f0';
+                        statusMsgDiv.style.border = '1px solid #ffa39e';
+                        statusMsgDiv.style.color = '#cf1322';
+                        
+                        // 显示第七步
+                        communicationSection.style.display = 'block';
+                        
+                        // 填充动态模板
+                        const custName = activeReportInfo.customer || "XXX客户(未获取)";
+                        const rptNo = activeReportInfo.reportNo || "XXX(未获取)";
+                        commDynamicText.value = `您好，${custName}的返利兑付申请，报告号是${rptNo}，麻烦您检查后进行修改，谢谢！`;
+                        
+                        // 滚动到底部以便看到第七步
+                        setTimeout(() => {
+                            communicationSection.scrollIntoView({ behavior: 'smooth' });
+                        }, 100);
+                        
+                    } else {
+                        // 状态显示：绿色通过
+                        statusMsgDiv.innerHTML = '✅ 核对通过！所有数据匹配无误。';
+                        statusMsgDiv.style.backgroundColor = '#f6ffed';
+                        statusMsgDiv.style.border = '1px solid #b7eb8f';
+                        statusMsgDiv.style.color = '#389e0d';
+                        
+                        // 隐藏第七步
+                        communicationSection.style.display = 'none';
+                    }
+
+                } catch (err) {
+                    alert(`处理第六步时出错: ${err.message}`);
+                }
+            }
+
+            // V31: 最终导出功能 (优化版)
+            function handleStep3BExport() {
+                try {
+                    if (step5_raw_matched_data.length === 0) {
+                        alert('没有可导出的“第五步(B)”数据。');
+                        return;
+                    }
+                    
+                    const sortedData = [...step5_raw_matched_data].sort((a, b) => b.AC_col - a.AC_col);
+
+                    const sheetData = [];
+                    const headers = ['购方名称', '红字确认单编号', '项目名称', '明细不含税额', '明细税额', '明细含税金额'];
+                    sheetData.push(headers);
+                    
+                    let total_D = 0;
+                    let total_E = 0;
+                    let total_F = 0;
+
+                    sortedData.forEach(row => {
+                        sheetData.push([
+                            row.A_col,
+                            row.H_col,
+                            row.Z_col,
+                            row.AD_col,
+                            row.AE_col,
+                            row.AC_col
+                        ]);
+                        total_D += row.AD_col;
+                        total_E += row.AE_col;
+                        total_F += row.AC_col;
+                    });
+                    
+                    sheetData.push([
+                        '', // A
+                        '', // B
+                        '合计', // C
+                        total_D, // D 
+                        total_E, // E
+                        total_F  // F
+                    ]);
+                    
+                    const ws = XLSX.utils.aoa_to_sheet(sheetData);
+                    
+                    // V31: 修复样式 Bug
+                    const borderStyle = { top: {style:"thin"}, bottom: {style:"thin"}, left: {style:"thin"}, right: {style:"thin"} };
+                    // V31: 移除 name: "SimHei"，保留加粗和居中
+                    const headerStyle = { font: { bold: true }, alignment: { horizontal: "center" }, border: borderStyle };
+                    const totalStyle = { font: { bold: true }, border: borderStyle };
+                    const totalNumericStyle = { font: { bold: true }, border: borderStyle, numFmt: "0.00" };
+                    const dataStyle = { border: borderStyle };
+                    const dataNumericStyle = { border: borderStyle, numFmt: "0.00" };
+
+                    const N = sortedData.length; 
+                    const total_R = N + 1; 
+
+                    for (let R = 0; R <= total_R; R++) { // 遍历所有行
+                        for (let C = 0; C < headers.length; C++) { // 遍历所有列
+                            const cell_ref = XLSX.utils.encode_cell({c:C, r:R});
+                            
+                            // 确保单元格存在
+                            if (!ws[cell_ref]) {
+                                // V31: 修复bug, 合计行的空单元格也需要创建
+                                if(R === total_R) {
+                                     ws[cell_ref] = { t: 's', v: '' };
+                                } else {
+                                    continue;
+                                }
+                            }
+                            
+                            // 应用样式
+                            if (R === 0) {
+                                ws[cell_ref].s = headerStyle;
+                            } else if (R === total_R) {
+                                if (C === 2) { 
+                                    ws[cell_ref].s = totalStyle;
+                                } else if (C > 2) { 
+                                    ws[cell_ref].s = totalNumericStyle;
+                                } else { 
+                                    ws[cell_ref].s = dataStyle; // 应用边框到空单元格
+                                }
+                            } else {
+                                if (C > 2) { 
+                                    ws[cell_ref].s = dataNumericStyle;
+                                } else {
+                                    ws[cell_ref].s = dataStyle;
+                                }
+                            }
+                        }
+                    }
+                    
+                    // V31: 修正列宽
+                    ws['!cols'] = [ {wch:30}, {wch:25}, {wch:50}, {wch:15}, {wch:15}, {wch:15} ];
+                    
+                    
+                    const wb = XLSX.utils.book_new();
+                    XLSX.utils.book_append_sheet(wb, ws, '已处理数据'); 
+
+                    let fileName = '红字确认单-已处理.xlsx';
+                    let baseName = '';
+                    
+                    // V32: 优先使用点击行保存的客户名称和报告号
+                    if (activeReportInfo.customer && activeReportInfo.reportNo) {
+                        baseName = `${activeReportInfo.customer}+${activeReportInfo.reportNo}`;
+                    } 
+                    // V32: 回退到原逻辑 (仅客户名称)
+                    else if (sortedData[0] && sortedData[0].A_col) {
+                        baseName = sortedData[0].A_col;
+                    }
+
+                    if (baseName) {
+                        const safeName = baseName.replace(/[\\/*?:"<>|]/g, '');
+                        fileName = `${safeName}.xlsx`;
+                    }
+                    
+                    // V34.1 (修复): 修正拼写错误
+                    XLSX.writeFile(wb, fileName);
+
+                } catch (err) {
+                    alert(`导出Excel时出错: ${err.message}`);
+                }
+            }
+        })();
+        
+        // =============================================
+        //            V31: 激活所有输入框
+        // =============================================
+        setupFileInputListener('file-input', 'process-button');
+        setupFileInputListener('template-file-input', 'process-template-button');
+        setupFileInputListener('confirmed-slips-input', 'process-daily-data-button');
+        setupFileInputListener('pending-slips-input', 'process-daily-data-button');
+        
+    </script>
+    
+</body>
+</html>
